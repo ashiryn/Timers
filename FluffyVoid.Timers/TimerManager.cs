@@ -3,25 +3,43 @@
     /// <summary>
     ///     Manager class for timers that is responsible for updating timers
     /// </summary>
-    public static class TimerManager
+    public class TimerManager
     {
         /// <summary>
         ///     Lock object for basic locking operations
         /// </summary>
-        private static readonly object LockObject = new object();
+        private readonly object _lockObject = new object();
         /// <summary>
         ///     Lock object for queue of timers to destroy
         /// </summary>
-        private static readonly object QueueLock = new object();
+        private readonly object _queueLock = new object();
         /// <summary>
         ///     List of timers currently registered
         /// </summary>
-        private static readonly List<Timer> Timers = new List<Timer>();
+        private readonly List<Timer> _timers;
         /// <summary>
         ///     List of timers queued to be destroyed
         /// </summary>
-        private static readonly Queue<Timer> TimersToDestroy =
-            new Queue<Timer>();
+        private readonly Queue<Timer> _timersToDestroy;
+        /// <summary>
+        ///     Singleton instance member
+        /// </summary>
+        private static TimerManager? s_instance;
+        /// <summary>
+        ///     Instance property that creates the instance during the first call to the
+        ///     TimerManager, otherwise the TimerManager is unallocated
+        /// </summary>
+        private static TimerManager Instance =>
+            s_instance ??= new TimerManager();
+
+        /// <summary>
+        ///     Default constructor used to initialize the timer manager
+        /// </summary>
+        private TimerManager()
+        {
+            _timers          = new List<Timer>();
+            _timersToDestroy = new Queue<Timer>();
+        }
 
         /// <summary>
         ///     Adds a timer to be managed by the manager
@@ -29,11 +47,11 @@
         /// <param name="timer">The timer to add</param>
         public static void AddTimer(Timer timer)
         {
-            lock (LockObject)
+            lock (Instance._lockObject)
             {
-                if (!Timers.Contains(timer))
+                if (!Instance._timers.Contains(timer))
                 {
-                    Timers.Add(timer);
+                    Instance._timers.Add(timer);
                 }
             }
         }
@@ -43,13 +61,19 @@
         /// <param name="timer">The timer to remove</param>
         public static void RemoveTimer(Timer timer)
         {
-            lock (QueueLock)
+            lock (Instance._queueLock)
             {
                 timer.IsEnabled = false;
-                TimersToDestroy.Enqueue(timer);
+                Instance._timersToDestroy.Enqueue(timer);
             }
         }
-
+        /// <summary>
+        ///     Resets the singleton instance for reinitialization
+        /// </summary>
+        public static void Reset()
+        {
+            s_instance = null;
+        }
         /// <summary>
         ///     Updates all active timers within the manager
         /// </summary>
@@ -57,12 +81,12 @@
         public static void Update(float deltaTime)
         {
             IncrementTimers(deltaTime);
-            lock (QueueLock)
+            lock (Instance._queueLock)
             {
-                while (TimersToDestroy.Any())
+                while (Instance._timersToDestroy.Any())
                 {
-                    Timer toRemove = TimersToDestroy.Dequeue();
-                    Timers.Remove(toRemove);
+                    Timer toRemove = Instance._timersToDestroy.Dequeue();
+                    Instance._timers.Remove(toRemove);
                 }
             }
         }
@@ -76,9 +100,10 @@
         private static void IncrementTimers(float deltaTime)
         {
             Timer[] enabledTimers;
-            lock (LockObject)
+            lock (Instance._lockObject)
             {
-                enabledTimers = Timers.Where(t => t.IsEnabled).ToArray();
+                enabledTimers =
+                    Instance._timers.Where(t => t.IsEnabled).ToArray();
             }
 
             foreach (Timer timer in enabledTimers)

@@ -137,10 +137,7 @@ namespace FluffyVoid.Timers
         /// </summary>
         public static void Reset()
         {
-            Instance._clock.Reset();
-            Instance._deltaTime               = 0;
-            Instance._previousFrameDelay      = 0;
-            Instance._lastElapsedMilliseconds = 0;
+            s_instance = null;
         }
 
         /// <summary>
